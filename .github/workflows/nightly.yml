@@ -77,6 +77,7 @@ jobs:
       ref: ${{ needs.check.outputs.sha }}
       version: ${{ needs.check.outputs.version }}
       use_cache: true
+      create_release: false
       build_linux: ${{ github.event_name == 'schedule' || inputs.build_linux }}
       build_windows: ${{ github.event_name == 'schedule' || inputs.build_windows }}
       build_macos_arm: ${{ github.event_name == 'schedule' || inputs.build_macos_arm }}
@@ -120,3 +121,23 @@ jobs:
           tag_name: '${{ needs.check.outputs.version }}'
           files: dist/*
           body: '**Full Changelog**: https://github.com/${{ env.MAIN_REPO }}/compare/${{ steps.previous.outputs.tag }}...${{ needs.check.outputs.sha }}'
+
+
+  notify:
+    name: Discord Alert
+    needs: [check, build, release]
+    if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+    steps:
+      - name: Send alert
+        env:
+          GH_TOKEN: ${{ github.token }}
+          WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          failed=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/jobs" --jq '[.jobs[] | select(.conclusion == "failure" or any(.steps[]?; .conclusion == "failure")) | .name] | join(", ")')
+          [ -z "$failed" ] && exit 0
+          curl -sSf -H "Content-Type: application/json" \
+            -d "{\"content\": \"Nightly build failed: <$RUN_URL>\"}" "$WEBHOOK"
