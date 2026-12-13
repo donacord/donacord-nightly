@@ -29,6 +29,7 @@ on:
 
 env:
   MAIN_REPO: "sparklost/donacord"
+  KEEP: "5"
 
 
 jobs:
@@ -123,9 +124,43 @@ jobs:
           body: '**Full Changelog**: https://github.com/${{ env.MAIN_REPO }}/compare/${{ steps.previous.outputs.tag }}...${{ needs.check.outputs.sha }}'
 
 
+  cleanup:
+    name: Delete old stuff
+    needs: [check, build, release]
+    if: always()
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      attestations: write
+      contents: write
+    steps:
+      - name: Delete old releases, tags and attestations
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tags=$(gh release list --limit 100 --json tagName,publishedAt --jq "sort_by(.publishedAt) | reverse | .[$KEEP:][].tagName")
+          for tag in $tags; do
+            for digest in $(gh api "repos/$GH_REPO/releases/tags/$tag" --jq '.assets[].digest'); do
+              gh api -X DELETE "orgs/$GITHUB_REPOSITORY_OWNER/attestations/digest/$digest" || echo "::warning::could not delete attestation for $tag"
+            done
+            gh release delete "$tag" --cleanup-tag --yes
+          done
+
+      - name: Delete old runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          # current run is still in progress, so keep one less completed
+          for id in $(gh run list --status completed --limit 100 --json databaseId --jq ".[$KEEP - 1:][].databaseId"); do
+            gh run delete "$id"
+          done
+
+
   notify:
     name: Discord Alert
-    needs: [check, build, release]
+    needs: [check, build, release, cleanup]
     if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     permissions:
