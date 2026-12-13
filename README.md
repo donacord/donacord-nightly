@@ -5,8 +5,7 @@ Releases are automatically built from main branch of the [main repo](https://git
 If there were no commits in past 24h, release will be skipped.  
 Only latest 5 releases are kept, everything older is deleted.  
 
-These releases are more of a nightly-rolling hybrid.  
+These releases are more of a nightly-rolling hybrid. This means its very safe to use nightly builds.  
 They contain latest bleeding-edge features, which are usually very stable and also many bugfixes from last "stable" release.  
-This means its very safe to use nightly builds.  
 
 Any issues should be reported on the [main repo](https://github.com/sparklost/donacord).
