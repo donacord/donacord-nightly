@@ -121,8 +121,10 @@ jobs:
           name: '${{ needs.check.outputs.version }}'
           tag_name: '${{ needs.check.outputs.version }}'
           files: dist/*
-          body: '**Full Changelog**: https://github.com/${{ env.MAIN_REPO }}/compare/${{ steps.previous.outputs.tag }}...${{ needs.check.outputs.sha }}'
+          body: |
+            **Built from commit**: https://github.com/${{ env.MAIN_REPO }}/commit/${{ needs.check.outputs.sha }}
 
+            **Full Changelog**: https://github.com/${{ env.MAIN_REPO }}/compare/${{ steps.previous.outputs.tag }}...${{ needs.check.outputs.sha }}
 
   cleanup:
     name: Delete old stuff
