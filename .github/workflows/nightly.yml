@@ -154,7 +154,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
-          # current run is still in progress, so keep one less completed
           for id in $(gh run list --status completed --limit 100 --json databaseId --jq ".[$KEEP - 1:][].databaseId"); do
             gh run delete "$id"
           done
@@ -162,7 +161,7 @@ jobs:
 
   notify:
     name: Discord Alert
-    needs: [check, build, release, cleanup]
+    needs: [check, build, release]
     if: always() && (contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled'))
     runs-on: ubuntu-latest
     permissions:
