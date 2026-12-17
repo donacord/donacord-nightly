@@ -88,7 +88,7 @@ jobs:
   release:
     name: Create GitHub Release
     needs: [check, build]
-    if: always() && needs.check.outputs.build == 'true' && !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && (github.event_name == 'schedule' || inputs.create_release)
+    if: ${{ !cancelled() && needs.check.outputs.build == 'true' && (github.event_name == 'schedule' || inputs.create_release) }}
     runs-on: ubuntu-latest
     permissions:
       id-token: write
@@ -102,8 +102,18 @@ jobs:
           path: ./dist
           merge-multiple: true
 
+      - name: Check for artifacts
+        id: files
+        run: |
+          if [ -n "$(ls -A dist 2>/dev/null)" ]; then
+            echo "found=true" >> $GITHUB_OUTPUT
+          else
+            echo "No artifacts, skipping release"
+          fi
+
       - name: Get previous version
         id: previous
+        if: steps.files.outputs.found == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -111,11 +121,13 @@ jobs:
           echo "tag=$tag" >> $GITHUB_OUTPUT
 
       - name: Generate release attestation
+        if: steps.files.outputs.found == 'true'
         uses: actions/attest-build-provenance@v4
         with:
           subject-path: "dist/*"
 
       - name: Create a release
+        if: steps.files.outputs.found == 'true'
         uses: softprops/action-gh-release@v3
         with:
           name: '${{ needs.check.outputs.version }}'
@@ -123,7 +135,6 @@ jobs:
           files: dist/*
           body: |
             **Built from commit**: https://github.com/${{ env.MAIN_REPO }}/commit/${{ needs.check.outputs.sha }}
-
             **Full Changelog**: https://github.com/${{ env.MAIN_REPO }}/compare/${{ steps.previous.outputs.tag }}...${{ needs.check.outputs.sha }}
 
   cleanup:
