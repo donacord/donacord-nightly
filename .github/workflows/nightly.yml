@@ -28,7 +28,7 @@ on:
         default: true
 
 env:
-  MAIN_REPO: "sparklost/donacord"
+  MAIN_REPO: "donacord/donacord"
   KEEP: "5"
 
 
@@ -68,7 +68,7 @@ jobs:
   build:
     needs: check
     if: needs.check.outputs.build == 'true'
-    uses: sparklost/donacord/.github/workflows/build-and-release.yml@main
+    uses: donacord/donacord/.github/workflows/build-and-release.yml@main
     permissions:
       contents: write
       actions: write
